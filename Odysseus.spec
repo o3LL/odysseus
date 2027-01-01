@@ -5,8 +5,24 @@ a = Analysis(
     ['launcher.py'],
     pathex=[],
     binaries=[],
-    datas=[('licenses', 'licenses'), ('THIRD_PARTY_PROVENANCE.json', '.'), ('ACKNOWLEDGMENTS.md', '.'), ('static', 'static'), ('scripts', 'scripts'), ('mcp_servers', 'mcp_servers'), ('services/hwfit/data', 'services/hwfit/data'), ('config', 'config'), ('.env.example', '.env.example')],
-    hiddenimports=['src.containment_worker'],
+    datas=[
+        ('licenses', 'licenses'), ('THIRD_PARTY_PROVENANCE.json', '.'), ('ACKNOWLEDGMENTS.md', '.'),
+        ('HARNESS_VERSION', '.'), ('.env.example', '.'),
+        ('static', 'static'), ('scripts', 'scripts'), ('config', 'config'),
+        ('resources', 'resources'), ('integrations', 'integrations'),
+        ('mcp_servers', 'mcp_servers'), ('services/hwfit/data', 'services/hwfit/data'),
+        # Source files the app reads as text, to run them elsewhere.
+        ('routes/cookbook/package_probe.py', 'routes/cookbook'),
+        ('services/hwfit/kv_cache.py', 'services/hwfit'),
+        ('services/cookbook/llama_prebuilt.py', 'services/cookbook'),
+        ('src/live_browser_stealth.js', 'src'),
+    ],
+    # Started as scripts, so PyInstaller does not see them or what they import.
+    hiddenimports=[
+        'src.containment_worker',
+        'mcp_servers.email_server', 'mcp_servers.image_gen_server',
+        'mcp_servers.memory_server', 'mcp_servers.rag_server',
+    ],
     hookspath=[],
     hooksconfig={},
     runtime_hooks=[],

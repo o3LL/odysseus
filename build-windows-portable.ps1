@@ -4,10 +4,9 @@
 
   Output layout:
     dist\Odysseus\Odysseus.exe
-    dist\Odysseus\static\...
-    dist\Odysseus\scripts\...
-    dist\Odysseus\mcp_servers\...
-    dist\Odysseus\services\hwfit\data\...
+    dist\Odysseus\_internal\...
+
+  Odysseus.spec lists the files that go into the build.
 
   The app then keeps using its normal filesystem layout when frozen.
 
@@ -61,20 +60,12 @@ if ($LASTEXITCODE -ne 0) { Fail "Dependency install failed." }
 Write-Step "Building portable exe bundle"
 Remove-Item -Recurse -Force build, dist -ErrorAction SilentlyContinue
 
-$dataArgs = @(
-    "--add-data", "licenses;licenses",
-    "--add-data", "THIRD_PARTY_PROVENANCE.json;.",
-    "--add-data", "ACKNOWLEDGMENTS.md;.",
-    "--add-data", "static;static",
-    "--add-data", "scripts;scripts",
-    "--add-data", "mcp_servers;mcp_servers",
-    "--add-data", "services/hwfit/data;services/hwfit/data",
-    "--add-data", "config;config",
-    "--add-data", ".env.example;.env.example"
-)
-
-& $pyExe -m PyInstaller --noconfirm --clean --onedir --noconsole --icon=static/icon.ico --name Odysseus @dataArgs launcher.py
+& $pyExe -m PyInstaller --noconfirm --clean Odysseus.spec
 if ($LASTEXITCODE -ne 0) { Fail "PyInstaller build failed." }
+
+foreach ($name in @("licenses", "THIRD_PARTY_PROVENANCE.json", "ACKNOWLEDGMENTS.md", "HARNESS_VERSION", "resources\skills", "static\index.html")) {
+    if (-not (Test-Path (Join-Path "dist\Odysseus\_internal" $name))) { Fail "The build is missing $name." }
+}
 
 Write-Host ""
 Write-Host "Build complete." -ForegroundColor Green
