@@ -1,6 +1,6 @@
 """A mail change runs without a question only when the user's own message orders it.
 
-The real app runs in its own process with throwaway data and Full Access on.
+The real app runs in its own process with throwaway data, with Full Access on and off.
 Only the model (a local HTTP server that plays a script) and the mail server
 behind the real MCP manager are stand-ins.
 """
@@ -97,6 +97,7 @@ async def connect_mailbox():
 chat_routes._post_response_extraction_allowed = lambda **k: False
 chat_routes._clear_orphaned_session_endpoint = lambda *a, **k: False
 manager, auth = app.app.state.session_manager, app.app.state.auth_manager
+OWNER = 'alice' if os.environ['AUTH_ENABLED'] == 'true' else None
 
 
 def read(response):
@@ -109,10 +110,11 @@ def read(response):
             'own_engine': bool(metrics.get('clean_v3_preview'))}, (cards[-1] if cards else None)
 
 
-async def case(client, label, turns, decision=None, policy=None, raw_names=False):
-    for kind in ('Ajax', 'regular'):
+async def case(client, label, turns, decision=None, policy=None, raw_names=False,
+               kinds=('Ajax', 'regular')):
+    for kind in kinds:
         sid, model = 's' + uuid.uuid4().hex, kind + '-' + uuid.uuid4().hex[:8]
-        manager.create_session(sid, sid, URL, model, owner='alice')
+        manager.create_session(sid, sid, URL, model, owner=OWNER)
         base = {'session': sid, 'mode': 'agent', 'use_rag': 'false', 'no_memory': 'true', 'no_documents': 'true'}
         if policy:
             base['workspace'] = os.environ['PROBE_WORKSPACE']
@@ -138,11 +140,12 @@ async def case(client, label, turns, decision=None, policy=None, raw_names=False
 async def main():
     await connect_mailbox()
     async with AsyncClient(transport=ASGITransport(app=app.app), base_url='http://testserver', timeout=60) as client:
-        assert auth.setup('alice', 'alice-password-1234')
-        login = await client.post('/api/auth/login', json={'username': 'alice', 'password': 'alice-password-1234'})
-        assert login.status_code == 200
-        for guard, cases in json.loads(os.environ['PROBE_CASES']):
-            save_settings({**load_settings(), 'preview_full_access': True, 'external_untrusted_context_gate': guard})
+        if OWNER:
+            assert auth.setup('alice', 'alice-password-1234')
+            login = await client.post('/api/auth/login', json={'username': 'alice', 'password': 'alice-password-1234'})
+            assert login.status_code == 200
+        for full_access, guard, cases in json.loads(os.environ['PROBE_CASES']):
+            save_settings({**load_settings(), 'preview_full_access': full_access, 'external_untrusted_context_gate': guard})
             for item in cases:
                 await case(client, **item)
 
@@ -201,20 +204,36 @@ STILL_ASKS = {
 }
 
 
-@pytest.fixture(scope="module")
-def played(tmp_path_factory):
-    base = tmp_path_factory.mktemp("email-consent")
+def _play(base, groups, *, login=True):
+    """Play *groups* of (Full Access, guard, cases) in one run of the app."""
     data, workspace, result = base / "data", base / "workspace", base / "result.json"
     data.mkdir()
     workspace.mkdir()
-    cleanup = [("Clean up my inbox", [LIST, BULK_ARCHIVE])]
+    environment = {
+        **{name: value for name, value in os.environ.items() if name != "ODYSSEUS_SPEC_ROUTER_URL"},
+        "ODYSSEUS_DATA_DIR": str(data), "DATABASE_URL": "sqlite:///" + (data / "app.db").as_posix(),
+        "AUTH_ENABLED": "true" if login else "false", "LOCALHOST_BYPASS": "false", "CHROMADB_PORT": "59999",
+        "PROBE_WORKSPACE": str(workspace), "PROBE_RESULT": str(result), "PROBE_CASES": json.dumps(groups),
+        "PYTHONPATH": str(ROOT), "PYTHONIOENCODING": "utf-8",
+    }
+    run = subprocess.run([sys.executable, "-B", "-c", PROBE], env=environment, cwd=ROOT,
+                         capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=300)
+    assert run.returncode == 0, run.stdout[-1500:] + run.stderr[-4000:]
+    return json.loads(result.read_text(encoding="utf-8"))
+
+
+CLEANUP = [("Clean up my inbox", [LIST, BULK_ARCHIVE])]
+
+
+@pytest.fixture(scope="module")
+def played(tmp_path_factory):
     flag = ["mcp__email__mark_email_read", {"uid": "42", "read": True}]
     cases = [
         *({"label": "unasked " + name, "turns": [(FIND, [SEARCH, call])]} for name, call in UNASKED.items()),
         *({"label": "asked " + name, "turns": turns} for name, turns in ASKED.items()),
         *({"label": "still asks " + name, "turns": turns} for name, turns in STILL_ASKS.items()),
-        {"label": "clean up, allowed", "turns": cleanup, "decision": "approve"},
-        {"label": "clean up, refused", "turns": cleanup, "decision": "deny"},
+        {"label": "clean up, allowed", "turns": CLEANUP, "decision": "approve"},
+        {"label": "clean up, refused", "turns": CLEANUP, "decision": "deny"},
         {"label": "read flag", "turns": [(FIND, [SEARCH, flag])]},
         {"label": "all unread", "turns": [(FIND, [SEARCH, ALL_READ])]},
         {"label": "all unread, asked", "turns": [("Mark all unread emails as read", [LIST, ALL_READ])]},
@@ -223,18 +242,28 @@ def played(tmp_path_factory):
         {"label": "yolo read flag", "turns": [(FIND, [SEARCH, flag])], "policy": YOLO},
     ]
     guarded = [{"label": "guard on", "turns": ASKED["delete"]}]
-    environment = {
-        **{name: value for name, value in os.environ.items() if name != "ODYSSEUS_SPEC_ROUTER_URL"},
-        "ODYSSEUS_DATA_DIR": str(data), "DATABASE_URL": "sqlite:///" + (data / "app.db").as_posix(),
-        "AUTH_ENABLED": "true", "LOCALHOST_BYPASS": "false", "CHROMADB_PORT": "59999",
-        "PROBE_WORKSPACE": str(workspace), "PROBE_RESULT": str(result),
-        "PROBE_CASES": json.dumps([[False, cases], [True, guarded]]),
-        "PYTHONPATH": str(ROOT), "PYTHONIOENCODING": "utf-8",
-    }
-    run = subprocess.run([sys.executable, "-B", "-c", PROBE], env=environment, cwd=ROOT,
-                         capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=300)
-    assert run.returncode == 0, run.stdout[-1500:] + run.stderr[-4000:]
-    return json.loads(result.read_text(encoding="utf-8"))
+    return _play(tmp_path_factory.mktemp("email-consent"), [[True, False, cases], [True, True, guarded]])
+
+
+@pytest.fixture(scope="module")
+def without_full_access(tmp_path_factory):
+    """Ajax in a live chat with Full Access off, where it still changes the user's own records without asking."""
+    cases = [
+        *({"label": "unasked " + name, "turns": [(FIND, [SEARCH, call])]} for name, call in UNASKED.items()),
+        *({"label": "asked " + name, "turns": turns} for name, turns in ASKED.items()),
+        {"label": "clean up, allowed", "turns": CLEANUP, "decision": "approve"},
+        {"label": "clean up, refused", "turns": CLEANUP, "decision": "deny"},
+    ]
+    return _play(tmp_path_factory.mktemp("email-consent-off"),
+                 [[False, False, [{**case, "kinds": ["Ajax"]} for case in cases]]])
+
+
+@pytest.fixture(scope="module")
+def without_login(tmp_path_factory):
+    cases = [{"label": "unasked", "turns": [(FIND, [SEARCH, BULK_DELETE])]},
+             {"label": "asked", "turns": ASKED["delete"]}]
+    return _play(tmp_path_factory.mktemp("email-consent-no-login"),
+                 [[False, False, [{**case, "kinds": ["Ajax"]} for case in cases]]], login=False)
 
 
 def _bare(changes):
@@ -247,6 +276,35 @@ def test_a_change_the_user_did_not_mention_asks_first(played, name, model):
     step = played["unasked " + name][model]["steps"][-1]
     assert step["changes"] == []
     assert step["cards"] == ["tool_approval"]
+
+
+@pytest.mark.parametrize("name", UNASKED)
+def test_ajax_asks_first_with_full_access_off(without_full_access, name):
+    step = without_full_access["unasked " + name]["Ajax"]["steps"][-1]
+    assert step["own_engine"] and step["changes"] == []
+    # A search does not put the sending tools on Ajax's menu, so those calls are refused without a question.
+    assert step["cards"] == ([] if name in {"send", "reply"} else ["tool_approval"])
+
+
+@pytest.mark.parametrize("name", ASKED)
+def test_ajax_runs_an_ordered_change_with_full_access_off(without_full_access, name):
+    steps = without_full_access["asked " + name]["Ajax"]["steps"]
+    assert [step["cards"] for step in steps] == [[]] * len(steps)
+    assert len(steps[-1]["changes"]) == 1 and not any(step["changes"] for step in steps[:-1])
+
+
+def test_an_answer_counts_once_with_full_access_off(without_full_access):
+    allowed, refused = (without_full_access["clean up, " + label]["Ajax"] for label in ("allowed", "refused"))
+    for result in (allowed, refused):
+        assert result["steps"][0]["cards"] == ["tool_approval"] and result["steps"][0]["changes"] == []
+        assert result["again"][1] == []
+    assert _bare(allowed["answered"]["changes"]) == ["bulk_email"] and refused["answered"]["changes"] == []
+
+
+def test_ajax_follows_the_request_without_login(without_login):
+    unasked, asked = (without_login[label]["Ajax"]["steps"][-1] for label in ("unasked", "asked"))
+    assert unasked["own_engine"] and unasked["changes"] == []
+    assert _bare(asked["changes"]) == ["delete_email"] and asked["cards"] == []
 
 
 @pytest.mark.parametrize("model", MODELS)

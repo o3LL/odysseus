@@ -845,7 +845,8 @@ def _trusted_local_mcp_request_tools(request_text: str, intent: SemanticIntent, 
     return admitted
 
 
-# The owner's own records and mailbox. Email to other people keeps its own "confirm before sending" setting.
+# The owner's own records and mailbox. EMAIL_CHANGE_TOOLS run only for a change the user's message orders.
+# Email to other people also keeps its own "confirm before sending" setting.
 PERSONAL_TOOLS = frozenset({
     "manage_notes", "manage_calendar", "manage_tasks", "manage_memory", "manage_skills", "manage_contact",
     "manage_documents", "create_document", "edit_document", "update_document", "suggest_document",
@@ -876,7 +877,8 @@ def create_request_authority(request_text, *, owner=None, session_id=None, works
 
     ``observations`` adds tools for reading only, whatever the wording suggests.
 
-    ``personal_changes`` runs every action of PERSONAL_TOOLS in a live chat without asking.
+    ``personal_changes`` runs PERSONAL_TOOLS in a live chat without asking, except for
+    mail changes that the user's own message does not order. Those can be proposed.
     Background and follow-up runs keep the narrower grants.
     """
     if not isinstance(request_text, str):
