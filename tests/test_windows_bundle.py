@@ -41,3 +41,10 @@ def test_file_keeps_its_place_in_the_bundle(analysis, path):
 def test_servers_started_as_scripts_are_analysed_for_their_imports(analysis):
     servers = {f"mcp_servers.{path.stem}" for path in (ROOT / "mcp_servers").glob("*_server.py")}
     assert servers <= set(analysis["hiddenimports"])
+
+
+def test_installer_looks_for_the_name_the_running_app_holds():
+    import launcher
+
+    setup = (ROOT / "installer" / "Odysseus.iss").read_text(encoding="utf-8").splitlines()
+    assert f"AppMutex={launcher.INSTANCE_MUTEX}" in setup
