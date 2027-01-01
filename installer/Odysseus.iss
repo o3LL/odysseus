@@ -30,6 +30,8 @@ SolidCompression=yes
 WizardStyle=modern
 SetupIconFile={#SourcePath}\..\static\icon.ico
 UninstallDisplayIcon={app}\Odysseus.exe
+; Created by launcher.py while the app runs.
+AppMutex=OdysseusDesktopApp
 CloseApplications=yes
 RestartApplications=no
 
@@ -39,6 +41,10 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 [Tasks]
 Name: "desktopicon"; Description: "Create a desktop shortcut"; GroupDescription: "Additional icons:"
 Name: "startup"; Description: "Start Odysseus when I sign in"; GroupDescription: "Startup:"; Flags: unchecked
+
+[InstallDelete]
+; Program files only: user data is in %USERPROFILE%\.odysseus.
+Type: filesandordirs; Name: "{app}\_internal"
 
 [Files]
 Source: "{#AppSource}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs

@@ -498,6 +498,24 @@ be uninstalled from Windows Settings. It launches Odysseus in a Chromium/Edge
 app window when available, so it behaves like a desktop app while the local
 server runs in the tray.
 
+The app uses port 7011. Opening it again while it runs opens another window of
+the same app. Closing the window keeps the server running: use **Exit** in the
+tray menu to stop it, and do that before you update or uninstall.
+
+Your data is in `%USERPROFILE%\.odysseus\data`. Updating and uninstalling keep
+it. To update, run the newer installer.
+
+The installed app does not include everything the script install sets up:
+
+- **ChromaDB** is not started, so document search and memory search by meaning
+  are off until a ChromaDB server runs on port 8100.
+- **SearXNG** is not started for web search.
+- **Git Bash** is needed for Cookbook downloads and the agent shell tool.
+- **Node.js** is needed for the `@playwright/mcp` browser tools.
+- **Python packages** cannot be installed from Cookbook.
+
+The installer is not signed, so Windows can show a warning before it runs.
+
 Requires Python 3.11.5+ and
 [Inno Setup 6](https://jrsoftware.org/isinfo.php). If Inno Setup is missing, the
 script can install it through winget:
