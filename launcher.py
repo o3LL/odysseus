@@ -11,6 +11,7 @@ Handles:
 import os
 import runpy
 import shutil
+import socket
 import subprocess
 import sys
 import threading
@@ -153,6 +154,10 @@ if sys.stderr is None:
 
 splash_root = None
 
+INSTANCE_MUTEX = "OdysseusDesktopApp"
+ERROR_ALREADY_EXISTS = 183
+STARTUP_TIMEOUT = 180
+
 # If running from a frozen PyInstaller bundle, launch the splash screen IMMEDIATELY
 if getattr(sys, 'frozen', False):
     import tkinter as tk
@@ -255,11 +260,61 @@ def open_app_window(url):
     webbrowser.open(url)
 
 
-def open_browser(url):
-    # Allow uvicorn and app lifecycles to complete warmups
-    time.sleep(3.5)
+def claim_single_instance():
+    """Return False when Odysseus already runs for this user.
 
-    # Safely close the splash screen
+    The handle stays open until the process ends. The installer looks for the
+    same name (AppMutex) before it replaces or removes the program.
+    """
+    if sys.platform != "win32":
+        return True
+    import ctypes
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel32.CreateMutexW(None, False, INSTANCE_MUTEX)
+    return ctypes.get_last_error() != ERROR_ALREADY_EXISTS
+
+
+def port_answers(host, port):
+    try:
+        with socket.create_connection((host, port), timeout=1):
+            return True
+    except OSError:
+        return False
+
+
+def port_is_free(host, port):
+    # Windows lets two programs listen on one port when one of them uses all
+    # addresses, so binding alone does not find every conflict.
+    if port_answers(host, port):
+        return False
+    with socket.socket(socket.AF_INET6 if ":" in host else socket.AF_INET) as probe:
+        try:
+            probe.bind((host, port))
+        except OSError:
+            return False
+    return True
+
+
+def wait_for_server(host, port, timeout=STARTUP_TIMEOUT):
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        if port_answers(host, port):
+            return True
+        time.sleep(0.25)
+    return False
+
+
+def show_error(message):
+    close_splash()
+    if sys.platform == "win32":
+        import ctypes
+        # MB_ICONERROR | MB_SETFOREGROUND | MB_TOPMOST (the splash is topmost too)
+        ctypes.windll.user32.MessageBoxW(None, message, "Odysseus", 0x10 | 0x10000 | 0x40000)
+    else:
+        print(message, file=sys.stderr)
+
+
+def close_splash():
     try:
         global splash_root
         if splash_root:
@@ -267,21 +322,45 @@ def open_browser(url):
     except Exception:
         pass
 
-    open_app_window(url)
+
+def open_browser(url, host, port):
+    if wait_for_server(host, port):
+        close_splash()
+        open_app_window(url)
+    else:
+        show_error("Odysseus did not start in time. Close it from the tray icon, then open it again.")
 
 
 if __name__ == "__main__":
+    from dotenv import load_dotenv
+    load_dotenv(encoding="utf-8-sig")
+
+    bind_host = os.getenv("APP_BIND", "127.0.0.1")
+    bind_port = int(os.getenv("APP_PORT", "7011"))
+    # "All addresses" is not an address a browser can open.
+    local_host = {"0.0.0.0": "127.0.0.1", "::": "::1"}.get(bind_host, bind_host)
+    url = f"http://[{local_host}]:{bind_port}" if ":" in local_host else f"http://{local_host}:{bind_port}"
+
+    if getattr(sys, 'frozen', False):
+        # Both checks come before the app import, which opens the database.
+        # os._exit, because Tcl aborts when the interpreter ends under the splash.
+        if not claim_single_instance():
+            open_browser(url, local_host, bind_port)
+            os._exit(0)
+        if not port_is_free(local_host, bind_port):
+            show_error(
+                f"Another program is using port {bind_port}, so Odysseus cannot start.\n\n"
+                "Close that program, then open Odysseus again."
+            )
+            os._exit(1)
+
     import uvicorn
     # Import the FastAPI app from app.py
     from app import app
 
-    bind_host = os.getenv("APP_BIND", "127.0.0.1")
-    bind_port = int(os.getenv("APP_PORT", "7011"))
-    url = f"http://{bind_host}:{bind_port}"
-
     if getattr(sys, 'frozen', False):
         # Start browser manager thread
-        threading.Thread(target=open_browser, args=(url,), daemon=True).start()
+        threading.Thread(target=open_browser, args=(url, local_host, bind_port), daemon=True).start()
         # Start system tray manager thread
         threading.Thread(target=setup_system_tray, args=(url,), daemon=True).start()
 

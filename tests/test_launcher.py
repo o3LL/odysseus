@@ -1,11 +1,13 @@
 # tests/test_launcher.py
 import sys
 import os
+import socket
 import subprocess
 from pathlib import Path
 from unittest import mock
 import pytest
 
+import launcher
 from launcher import NullWriter, create_tray_image, on_open_browser, on_exit, open_browser
 
 
@@ -59,20 +61,66 @@ def test_on_exit():
         mock_exit.assert_called_once_with(0)
 
 
-def test_open_browser():
-    with mock.patch("webbrowser.open") as mock_open, \
-         mock.patch("time.sleep") as mock_sleep:
+@pytest.fixture
+def window(monkeypatch):
+    """Record the launcher's window, splash and message calls in order."""
+    calls = []
+    monkeypatch.setattr(launcher, "open_app_window", lambda url: calls.append(("window", url)))
+    monkeypatch.setattr(launcher, "close_splash", lambda: calls.append(("splash closed",)))
+    monkeypatch.setattr(launcher, "show_error", lambda message: calls.append(("error", message)))
+    return calls
 
-        # Test when splash_root is None
-        with mock.patch("launcher.splash_root", None):
-            open_browser("http://127.0.0.1:7000")
-            mock_open.assert_called_once_with("http://127.0.0.1:7000")
-            mock_sleep.assert_called_once_with(3.5)
 
-    with mock.patch("webbrowser.open") as mock_open, \
-         mock.patch("time.sleep") as mock_sleep:
-        # Test when splash_root is present and gets destroyed
-        mock_splash = mock.Mock()
-        with mock.patch("launcher.splash_root", mock_splash):
-            open_browser("http://127.0.0.1:7000")
-            mock_splash.after.assert_called_once()
+@pytest.fixture
+def listener():
+    with socket.socket() as server:
+        server.bind(("127.0.0.1", 0))
+        server.listen()
+        yield server.getsockname()[1]
+
+
+def test_window_opens_only_after_the_server_answers(window, monkeypatch):
+    answers = iter([False, False, True])
+    monkeypatch.setattr(launcher, "port_answers", lambda host, port: next(answers))
+    monkeypatch.setattr(launcher.time, "sleep", lambda seconds: window.append(("wait",)))
+
+    open_browser("http://127.0.0.1:7011", "127.0.0.1", 7011)
+
+    assert window == [("wait",), ("wait",), ("splash closed",), ("window", "http://127.0.0.1:7011")]
+
+
+def test_server_that_never_answers_gives_a_message_instead_of_a_window(window, monkeypatch):
+    monkeypatch.setattr(launcher, "wait_for_server", lambda host, port: False)
+
+    open_browser("http://127.0.0.1:7011", "127.0.0.1", 7011)
+
+    assert [call[0] for call in window] == ["error"]
+
+
+def test_close_splash_destroys_it_on_its_own_thread(monkeypatch):
+    splash = mock.Mock()
+    monkeypatch.setattr(launcher, "splash_root", splash)
+
+    launcher.close_splash()
+
+    splash.after.assert_called_once_with(0, splash.destroy)
+
+
+def test_port_in_use_is_not_free(listener):
+    assert launcher.port_answers("127.0.0.1", listener)
+    assert not launcher.port_is_free("127.0.0.1", listener)
+
+
+def test_unused_port_is_free():
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", 0))
+        port = probe.getsockname()[1]
+    assert launcher.port_is_free("127.0.0.1", port)
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows mutex")
+def test_second_start_finds_the_first(monkeypatch):
+    monkeypatch.setattr(launcher, "INSTANCE_MUTEX", f"OdysseusTest{os.getpid()}")
+
+    assert launcher.claim_single_instance()
+    assert not launcher.claim_single_instance()
