@@ -1,6 +1,7 @@
 # tests/test_launcher.py
 import sys
 import os
+import subprocess
 from pathlib import Path
 from unittest import mock
 import pytest
@@ -23,6 +24,11 @@ def test_null_writer():
     writer.write("hello")
     writer.flush()
     assert writer.isatty() is False
+
+
+def test_null_writer_can_be_the_stderr_of_a_child_process():
+    child = subprocess.run([sys.executable, "-c", "import sys; sys.stderr.write('x')"], stderr=NullWriter())
+    assert child.returncode == 0
 
 
 def test_create_tray_image():

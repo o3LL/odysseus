@@ -25,12 +25,20 @@ if __name__ == "__main__":
 
 # Define a dummy NullWriter to suppress standard stream crashes (isatty etc.) in GUI mode
 class NullWriter:
+    def __init__(self):
+        self._devnull_fd = None
     def write(self, text):
         pass
     def flush(self):
         pass
     def isatty(self):
         return False
+    def fileno(self):
+        # MCP servers start with stderr=sys.stderr, and subprocess asks it for
+        # a real descriptor. Without one, no server starts at all.
+        if self._devnull_fd is None:
+            self._devnull_fd = os.open(os.devnull, os.O_WRONLY)
+        return self._devnull_fd
 
 if sys.stdout is None:
     sys.stdout = NullWriter()
