@@ -90,8 +90,12 @@ _KEPT_OUT = re.compile(
     r"\s+(?:(?:any\s+of\s+|all\s+of\s+)?(?:the\s+|any\s+|my\s+)?(?:ones?|those|them|e-?mails?|mails?|messages|any|anything|everything)\s+)?$",
     re.I)
 # "Don't delete the emails in my Work account, archive them" keeps nothing out, and "leave the ones in my
-# Work account" can be said in too many ways. These ask, and no mailbox is guessed.
+# Work account" can be said in too many ways. These ask, and no mailbox is guessed. Only "delete the emails
+# from Bob, but don't delete the ones in my Work account" is clear: it orders one change, and not there.
 _KEPT_ORDER = re.compile(r"(?:do\s+not|don['’]?t|never)\s+(?:delete|remove|trash|archive|move|mark|junk)\b", re.I)
+_CHANGE_VERB = re.compile(
+    r"\b(delet|remov|trash|archiv|unarchiv|mov|mark|flag|junk|put|send|forward|report|block|unsubscrib|repl|respond|answer)"
+    r"(?:e|y|es|s|ed|ied|d|ing|ying)?\b", re.I)
 _UNCLEAR_ACCOUNT = re.compile(
     r"(?:\b(?:leave|keep|skip|ignore|avoid|spare|nothing|(?:everywhere|everything|all)\s+but|(?:except|unless)\s+if"
     r"|(?:do\s+not|never)\s+(?:delete|remove|trash|archive|move|mark|junk))\b|n['’]t\b)[^.;!?\n,]*$", re.I)
@@ -301,6 +305,16 @@ class Mailbox(str):
     enabled = True
 
 
+def _same_change(kept, before, after):
+    """Whether the change that is kept out of an account is the only one the request orders."""
+    def verbs(part):
+        found = {verb.lower() for verb in _CHANGE_VERB.findall(part)}
+        return {'delet' if verb in {'remov', 'trash'} else verb for verb in found}
+    # "Don't mark the ones in my Work account as read, mark them as unread" orders another change with the same verb.
+    later = verbs(after)
+    return verbs(before) | later == verbs(kept) and later <= {'delet'}
+
+
 def named_accounts(text, accounts):
     """The accounts a request names as "in my ... account", as two lists of ``(name, mailboxes)``.
 
@@ -316,7 +330,8 @@ def named_accounts(text, accounts):
             before = text[:match.start()]
             out, unclear = _KEPT_OUT.search(before), _UNCLEAR_ACCOUNT.search(before)
             found = kept_out if out or unclear else wanted
-            if unclear and (not out or _KEPT_ORDER.match(out[0])):
+            if unclear and (not out or _KEPT_ORDER.match(out[0])
+                            and not _same_change(out[0], before[:out.start()], text[match.end():])):
                 called = []
             found.setdefault(frozenset(called) or _without_mail(name).casefold(), (name, called))
     return list(wanted.values()), list(kept_out.values())
