@@ -35,7 +35,8 @@ import { canvasCoords } from '../canvas-coords.js';
 import { isLayerPixelLocked, isLayerTransparencyLocked } from '../layer-groups.js';
 import { historySourceFor } from '../history-brush.js';
 
-const STROKE_TOOLS = new Set(['brush', 'pixel', 'eraser', 'historybrush', 'smudge', 'dodge', 'burn', 'inpaint']);
+const PIXEL_TOOLS = new Set(['brush', 'pixel', 'eraser', 'backgrounderaser', 'historybrush', 'patternstamp', 'smudge', 'dodge', 'burn']);
+const STROKE_TOOLS = new Set([...PIXEL_TOOLS, 'inpaint']);
 
 function strokeLabel(tool) {
   if (tool === 'brush') return 'Brush stroke';
@@ -43,6 +44,8 @@ function strokeLabel(tool) {
   if (tool === 'eraser') return 'Eraser stroke';
   if (tool === 'inpaint') return state.inpaintEraseStroke ? 'Erase mask' : 'Paint mask';
   if (tool === 'historybrush') return 'History Brush stroke';
+  if (tool === 'patternstamp') return 'Pattern Stamp stroke';
+  if (tool === 'backgrounderaser') return 'Background Eraser stroke';
   if (tool === 'smudge') return 'Smudge stroke';
   if (tool === 'dodge') return 'Dodge stroke';
   if (tool === 'burn') return 'Burn stroke';
@@ -75,15 +78,15 @@ export function createStrokeTool({
       const activeMask = state.quickMaskActive && state.wandMask
         ? { mode: 'quick-selection', canvas: state.wandMask, ctx: state.wandMask.getContext('2d') }
         : getActiveMaskLayer();
-      if (['brush', 'pixel', 'eraser', 'historybrush', 'smudge', 'dodge', 'burn'].includes(state.tool) && !activeMask && parent?.kind === 'placed') {
+      if (PIXEL_TOOLS.has(state.tool) && !activeMask && parent?.kind === 'placed') {
         showToast?.('Rasterize the placed layer before painting its pixels');
         return true;
       }
-      if (['brush', 'pixel', 'eraser', 'historybrush', 'smudge', 'dodge', 'burn'].includes(state.tool) && !activeMask && isLayerPixelLocked(state, parent)) {
+      if (PIXEL_TOOLS.has(state.tool) && !activeMask && isLayerPixelLocked(state, parent)) {
         showToast?.('Unlock image pixels before painting');
         return true;
       }
-      if (state.tool === 'eraser' && !activeMask && isLayerTransparencyLocked(state, parent)) {
+      if ((state.tool === 'backgrounderaser' || (state.tool === 'eraser' && !activeMask)) && isLayerTransparencyLocked(state, parent)) {
         showToast?.('Unlock transparent pixels before erasing');
         return true;
       }

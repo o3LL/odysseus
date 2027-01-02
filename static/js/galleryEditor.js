@@ -91,6 +91,9 @@ import { createObjectSelectTool } from './editor/tools/object-select.js';
 import { createPatchTool } from './editor/tools/patch.js';
 import { createPerspectiveCropTool } from './editor/tools/perspective-crop.js';
 import { createLiquifyDialog } from './editor/liquify-dialog.js';
+import { createContentAwareScaleDialog } from './editor/content-aware-scale-dialog.js';
+import { cutOut as _cutOut, visibleBounds as _visibleBounds } from './editor/layer-window.js';
+import { createPuppetWarpDialog } from './editor/puppet-warp-dialog.js';
 import { rasterizePlacedLayer as _rasterizePlacedLayer } from './editor/placed-layer.js';
 import { createPerspectiveCropCommands } from './editor/perspective-crop-commands.js';
 import { createPatchCommands } from './editor/patch-commands.js';
@@ -291,6 +294,12 @@ if (!window.__galleryEditEscHardGuardInstalled) {
       if (exportOverlay) {
         e.preventDefault(); e.stopImmediatePropagation();
         (exportOverlay.querySelector('.ge-export-cancel') || exportOverlay.querySelector('.ge-export-close'))?.click();
+        return;
+      }
+      const editorWindow = document.querySelector('.ge-liquify:not([hidden])');
+      if (editorWindow) {
+        e.preventDefault(); e.stopImmediatePropagation();
+        editorWindow.querySelector('[data-window-cancel]')?.click();
         return;
       }
       const adjPopup = document.querySelector('.ge-adj-popup');
@@ -1115,6 +1124,23 @@ const _liquifyDialog = createLiquifyDialog({
   renderLayerPanel: () => _renderLayerPanel(),
 });
 
+const _contentAwareScaleDialog = createContentAwareScaleDialog({
+  getLayer: () => activeLayer(),
+  rasterize: (layer) => _rasterizePlacedLayer(layer),
+  saveState: (label) => _saveState(label),
+  composite,
+  renderLayerPanel: () => _renderLayerPanel(),
+  fitZoom: () => _fitZoom(),
+});
+
+const _puppetWarpDialog = createPuppetWarpDialog({
+  getLayer: () => activeLayer(),
+  rasterize: (layer) => _rasterizePlacedLayer(layer),
+  saveState: (label) => _saveState(label),
+  composite,
+  renderLayerPanel: () => _renderLayerPanel(),
+});
+
 function _openLiquifyDialog() {
   _liquifyDialog.open();
 }
@@ -1735,9 +1761,9 @@ function _buildEditor(container) {
     onAddAdjustment: (type, anchor) => {
       _addAdjustmentLayer(type, anchor || document.getElementById('ge-add-fx'));
     },
-    onPattern: (url, kind) => {
-      state.pattern = url;
-      if (uiModule?.showToast) uiModule.showToast(`Pattern "${kind}" selected`);
+    onPattern: (tile, kind) => {
+      state.patternTile = tile;
+      if (uiModule?.showToast) uiModule.showToast(`Pattern "${kind}" selected for the Pattern Stamp`);
     },
     getTextLayer: () => _activeTextLayer(),
     updateText: (patch) => {
@@ -2769,6 +2795,25 @@ function _buildEditor(container) {
     registerDocClickAway: _registerDocClickAway,
     dock,
     combineShapes: (op) => _combineSelectedShapes(op),
+    openContentAwareScale: () => _contentAwareScaleDialog.open(),
+    openPuppetWarp: () => _puppetWarpDialog.open(),
+    definePattern: () => {
+      const layer = activeLayer();
+      const mask = layer?.canvas && _selectionMaskForLayer(
+        state.wandMask, state.wandMaskSpace, state.layerOffsets.get(layer.id), layer.canvas.width, layer.canvas.height,
+      );
+      const area = layer?.canvas && _visibleBounds(mask || layer.canvas);
+      if (!area) {
+        uiModule?.showToast?.('Select a layer with a picture to make a pattern of');
+        return;
+      }
+      const tile = _cutOut(layer.canvas, area.x, area.y, area.width, area.height);
+      if (!_visibleBounds(tile)) {
+        uiModule?.showToast?.('The selected part of this layer is empty');
+        return;
+      }
+      studioPanels.addPattern(tile, 'yours').click();
+    },
     exportLayeredPsd: () => _exportLayeredPsd(),
     uiModule,
     workspace: (name) => _applyWorkspace(name, { dock, rightPanel, setPanelVisible: (id, visible) => panelVisibility.setVisible(id, visible) }),

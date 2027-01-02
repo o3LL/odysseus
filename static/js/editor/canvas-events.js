@@ -165,7 +165,7 @@ export function wireCanvasEvents({ canvasArea, beginDraw, continueDraw, endDraw,
   });
   state.mainCanvas.addEventListener('mouseenter', (e) => {
     if (state.tool === 'eyedropper') updateEyedropperPreview?.(e);
-    if (['brush', 'eraser', 'inpaint', 'lasso', 'clone', 'heal', 'historybrush', 'smudge', 'dodge', 'burn'].includes(state.tool)) updateBrushCursor(e);
+    if (['brush', 'eraser', 'inpaint', 'lasso', 'clone', 'heal', 'historybrush', 'patternstamp', 'backgrounderaser', 'smudge', 'dodge', 'burn'].includes(state.tool)) updateBrushCursor(e);
   });
   state.mainCanvas.addEventListener('mouseleave', () => {
     // Only hide the brush-cursor overlay on leave — DO NOT end the

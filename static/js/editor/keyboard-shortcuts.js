@@ -64,7 +64,7 @@ let lastDigit = null;
 const BRUSH_SLIDERS = { opacity: 'ge-brush-opacity', flow: 'ge-brush-flow' };
 const CLONE_SLIDERS = { opacity: 'ge-clone-opacity', flow: 'ge-clone-flow' };
 const STROKE_SLIDERS = {
-  brush: BRUSH_SLIDERS, dodge: BRUSH_SLIDERS, burn: BRUSH_SLIDERS, historybrush: BRUSH_SLIDERS,
+  brush: BRUSH_SLIDERS, dodge: BRUSH_SLIDERS, burn: BRUSH_SLIDERS, historybrush: BRUSH_SLIDERS, patternstamp: BRUSH_SLIDERS,
   eraser: { opacity: 'ge-eraser-opacity', flow: 'ge-eraser-flow' },
   clone: CLONE_SLIDERS, heal: CLONE_SLIDERS, smudge: { opacity: 'ge-smudge-strength' },
 };

@@ -231,6 +231,7 @@ export function wireSelectionControls({
     if (wp) wp.style.opacity = (state.wandTolerance / 100).toFixed(2);
     if (state.wandLiveRetune) retuneWand();
   });
+  document.getElementById('ge-background-sampling')?.addEventListener('change', (e) => { state.backgroundSampling = e.target.value; });
   document.getElementById('ge-bucket-tolerance')?.addEventListener('input', (e) => {
     state.bucketTolerance = Math.max(0, Math.min(255, parseInt(e.target.value, 10) || 0));
     const blbl = document.getElementById('ge-bucket-tolerance-label');
