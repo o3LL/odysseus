@@ -29,6 +29,9 @@
  *   newDocument?:          (w: number, h: number) => void,
  *   promptNewDocument?:    () => Promise<{ w: number, h: number } | null>,
  *   newFromClipboard?:     () => void,
+ *   openContentAwareScale?: () => void,
+ *   openPuppetWarp?:       () => void,
+ *   definePattern?:        () => void,
  * }} deps
  */
 import { wireSubmenuToggles } from './submenu-toggles.js';
@@ -92,7 +95,7 @@ function wireMenuKeyboard(container) {
   });
 }
 
-export function wireExtraMenus({ closeOtherTopbarMenus, registerDocClickAway, dock, combineShapes, workspace, saveWorkspace, uiModule, exportLayeredPsd, syncWindowChecks, togglePanel, toggleQuickEdit, newDocument, promptNewDocument, newFromClipboard }) {
+export function wireExtraMenus({ closeOtherTopbarMenus, registerDocClickAway, dock, combineShapes, workspace, saveWorkspace, uiModule, exportLayeredPsd, syncWindowChecks, togglePanel, toggleQuickEdit, newDocument, promptNewDocument, newFromClipboard, openContentAwareScale, openPuppetWarp, definePattern }) {
   const click = (id) => document.getElementById(id)?.click();
   // Picking a workspace is a one-shot choice, so it closes the Window menu
   // (and any open flyout) unlike the panel toggles, which keep it open.
@@ -227,6 +230,9 @@ export function wireExtraMenus({ closeOtherTopbarMenus, registerDocClickAway, do
     else if (action === 'rotate-180') window.geEditorControl?.invoke('layer.rotate', { degrees: 180 });
     else if (action === 'flip-h') window.geEditorControl?.invoke('layer.flip', { axis: 'h' });
     else if (action === 'flip-v') window.geEditorControl?.invoke('layer.flip', { axis: 'v' });
+    else if (action === 'content-aware-scale') openContentAwareScale?.();
+    else if (action === 'puppet-warp') openPuppetWarp?.();
+    else if (action === 'define-pattern') definePattern?.();
     else if (action === 'content-aware-move') {
       const raw = window.prompt('Content-Aware Move — shift the selection by (x,y) in pixels, e.g. "40,-20"', '40,0');
       if (raw != null) {
@@ -238,6 +244,7 @@ export function wireExtraMenus({ closeOtherTopbarMenus, registerDocClickAway, do
     }
     else if (action === 'stroke') document.querySelector('[data-filter-action="effect-stroke"]')?.click();
     else if (action === 'define-brush') click('ge-brush-preset-save');
+    else if (action === 'import-brushes') click('ge-brush-import');
   });
 
   bind('ge-help-menu-btn', 'ge-help-menu', (item) => {

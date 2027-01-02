@@ -170,6 +170,7 @@ export function controlsHTML({ color, brushSize, wandTolerance, bucketTolerance 
         <select id="ge-brush-preset" aria-label="Brush preset"></select>
         <button type="button" class="ge-btn ge-btn-sm" id="ge-brush-preset-save" title="Save current brush preset">Save</button>
         <button type="button" class="ge-btn ge-btn-sm ge-icon-btn" id="ge-brush-preset-delete" title="Delete selected preset" aria-label="Delete selected preset">×</button>
+        <input type="file" id="ge-brush-import" accept=".abr" hidden />
       </div>
     </div>
     <div class="ge-gradient-section" id="ge-gradient-section" style="display:none;">
@@ -210,6 +211,12 @@ export function controlsHTML({ color, brushSize, wandTolerance, bucketTolerance 
       <div class="ge-control-row ge-eraser-row">
         <label for="ge-bucket-tolerance">Tolerance <span id="ge-bucket-tolerance-label">${bucketTolerance}</span></label>
         <input type="range" id="ge-bucket-tolerance" min="0" max="255" value="${bucketTolerance}" title="How different a neighbouring pixel can be and still be filled (0-255)." />
+      </div>
+      <div class="ge-control-row" id="ge-background-sampling-row" hidden>
+        <label for="ge-background-sampling">Sample</label>
+        <select id="ge-background-sampling" title="Which color counts as the background">
+          <option value="continuous">Under the pointer</option><option value="once">Where the stroke starts</option>
+        </select>
       </div>
     </div>
     <div class="ge-crop-section" id="ge-crop-section" style="display:none;">

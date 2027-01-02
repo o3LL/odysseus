@@ -44,7 +44,7 @@ def test_brush_size_label_drops_the_redundant_word():
 def test_stroke_groups_are_gated_per_tool():
     # Every brush-family tool shares one strip; the caret menu swaps the
     # secondary sliders by data-stroke-tool group.
-    assert "const strokeTool = ['brush', 'pixel', 'dodge', 'burn', 'historybrush'].includes(toolId) ? 'brush'" in WIRE_TOOLBAR
+    assert "const strokeTool = ['brush', 'pixel', 'dodge', 'burn', 'historybrush', 'patternstamp'].includes(toolId) ? 'brush'" in WIRE_TOOLBAR
     assert "document.querySelectorAll('#ge-brush-more-menu [data-stroke-tool]')" in WIRE_TOOLBAR
     assert "row.dataset.strokeTool === strokeTool ? '' : 'none';" in WIRE_TOOLBAR
     for group in ('eraser', 'clone', 'smudge'):
@@ -124,7 +124,7 @@ def test_caret_sits_in_the_size_row_next_to_the_slider():
 
 def test_custom_slot_and_save_button_visibility():
     # Save/delete only appear for a user-defined preset, never for a built-in.
-    assert '<option value="">Custom</option>' in STROKE
+    assert "new Option('Custom', '')" in STROKE
     assert "const syncPresetButtons = () => {" in STROKE
     assert "const isBuiltIn = !!preset && !!preset.builtIn;" in STROKE
     assert "const isUserCustom = !!preset && !preset.builtIn;" in STROKE

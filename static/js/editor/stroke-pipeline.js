@@ -2,10 +2,13 @@
 import { state } from './state.js';
 import { createBrushSampler, pressureValue } from './brush-engine.js';
 import { isLayerTransparencyLocked } from './layer-groups.js';
+import { backgroundColorAt, eraseBackground } from './background-eraser.js';
 import { blendTowards } from './history-brush.js';
+import { tintedTip } from './brush-tips.js';
 import { symmetryPoints } from './paint-symmetry.js';
+import { PATTERN_KINDS, patternTile } from './patterns.js';
 
-const PAINT_TOOLS = new Set(['brush', 'pixel', 'eraser', 'clone', 'heal', 'historybrush', 'smudge', 'dodge', 'burn', 'inpaint']);
+const PAINT_TOOLS = new Set(['brush', 'pixel', 'eraser', 'clone', 'heal', 'historybrush', 'patternstamp', 'backgrounderaser', 'smudge', 'dodge', 'burn', 'inpaint']);
 const SYMMETRY_TOOLS = new Set(['brush', 'pixel', 'eraser', 'dodge', 'burn']);
 
 const symmetryOptions = pixel => ({
@@ -13,7 +16,7 @@ const symmetryOptions = pixel => ({
 });
 
 function toolSettings(tool) {
-  if (tool === 'eraser') return { opacity: state.eraserOpacity, flow: state.eraserFlow, softness: state.eraserSoftness };
+  if (tool === 'eraser' || tool === 'backgrounderaser') return { opacity: state.eraserOpacity, flow: state.eraserFlow, softness: state.eraserSoftness };
   if (tool === 'clone' || tool === 'heal') return { opacity: state.cloneOpacity, flow: state.cloneFlow, softness: state.cloneSoftness };
   if (tool === 'smudge') return { opacity: state.smudgeStrength, flow: state.brushFlow, softness: state.brushSoftness };
   return { opacity: state.brushOpacity, flow: state.brushFlow, softness: state.brushSoftness };
@@ -133,6 +136,7 @@ export function createStrokePipeline({ activeLayer, getActiveMaskLayer, composit
   let strokeTool = null;
   let compositeFrame = null;
   let smudgeBuffer = null;
+  let backgroundColor = null;
   let pixelLast = null;
   let pixelAnchor = null;
   let pixelClickAnchor = null;
@@ -216,13 +220,59 @@ export function createStrokePipeline({ activeLayer, getActiveMaskLayer, composit
     layer.ctx.putImageData(pixels, left, top);
   }
 
-  function sampledStamp(sample, layer, source, { sx, sy, off, radius, alpha, softness, heal = false }) {
+  function patternStamp(sample, layer) {
+    state.patternTile ||= patternTile(PATTERN_KINDS[0]);
+    const off = state.layerOffsets.get(layer.id) || { x: 0, y: 0 };
+    const settings = toolSettings('patternstamp');
+    const radius = Math.max(0.5, pressureValue(state.brushSize, sample.pressure, state.pressureSize) / 2);
+    const alpha = pressureValue(settings.opacity / 100, sample.pressure, state.pressureOpacity)
+      * pressureValue(settings.flow / 100, sample.pressure, state.pressureFlow);
+    // Whole pixels, so that the pattern stays sharp and lines up between strokes.
+    const at = { x: Math.round(sample.x - radius) + radius, y: Math.round(sample.y - radius) + radius };
+    sampledStamp(at, layer, state.patternTile, { sx: at.x, sy: at.y, off, radius, alpha, softness: settings.softness, repeat: true });
+  }
+
+  function backgroundStamp(sample, layer) {
+    const off = state.layerOffsets.get(layer.id) || { x: 0, y: 0 };
+    const settings = toolSettings('backgrounderaser');
+    const radius = Math.max(0.5, pressureValue(state.brushSize, sample.pressure, state.pressureSize) / 2);
+    const x = sample.x - off.x;
+    const y = sample.y - off.y;
+    const left = Math.max(0, Math.floor(x - radius));
+    const top = Math.max(0, Math.floor(y - radius));
+    const width = Math.min(layer.canvas.width, Math.ceil(x + radius)) - left;
+    const height = Math.min(layer.canvas.height, Math.ceil(y + radius)) - top;
+    if (width <= 0 || height <= 0) return;
+    const pixels = layer.ctx.getImageData(left, top, width, height);
+    const px = Math.floor(x) - left;
+    const py = Math.floor(y) - top;
+    if ((!backgroundColor || state.backgroundSampling !== 'once') && px >= 0 && py >= 0 && px < width && py < height) {
+      // Over an erased spot the last color stays in use.
+      backgroundColor = backgroundColorAt(pixels.data, width, px, py) || backgroundColor;
+    }
+    if (!backgroundColor) return;
+    const changed = eraseBackground(pixels.data, width, height, backgroundColor, {
+      cx: x - left, cy: y - top, radius, core: stampCore(settings.softness), tolerance: state.bucketTolerance,
+      alpha: pressureValue(settings.opacity / 100, sample.pressure, state.pressureOpacity)
+        * pressureValue(settings.flow / 100, sample.pressure, state.pressureFlow),
+    });
+    if (changed) layer.ctx.putImageData(pixels, left, top);
+  }
+
+  function sampledStamp(sample, layer, source, { sx, sy, off, radius, alpha, softness, heal = false, repeat = false }) {
     const size = Math.max(2, Math.ceil(radius * 2));
     const stamp = document.createElement('canvas');
     stamp.width = size;
     stamp.height = size;
     const stampCtx = stamp.getContext('2d');
-    stampCtx.drawImage(source, sx - radius, sy - radius, size, size, 0, 0, size, size);
+    if (repeat) {
+      stampCtx.translate(radius - sx, radius - sy);
+      stampCtx.fillStyle = stampCtx.createPattern(source, 'repeat');
+      stampCtx.fillRect(sx - radius, sy - radius, size, size);
+      stampCtx.setTransform(1, 0, 0, 1, 0, 0);
+    } else {
+      stampCtx.drawImage(source, sx - radius, sy - radius, size, size, 0, 0, size, size);
+    }
     stampCtx.globalCompositeOperation = 'destination-in';
     const hard = stampCore(softness);
     const mask = stampCtx.createRadialGradient(radius, radius, radius * hard, radius, radius, radius);
@@ -337,6 +387,8 @@ export function createStrokePipeline({ activeLayer, getActiveMaskLayer, composit
     layer._adjCacheKey = null;
     if (tool === 'clone') return cloneStamp(sample, layer);
     if (tool === 'historybrush') return historyStamp(sample, layer);
+    if (tool === 'patternstamp') return patternStamp(sample, layer);
+    if (tool === 'backgrounderaser') return backgroundStamp(sample, layer);
     if (tool === 'heal') {
       // A healing stroke without a picked source uses the convenient local
       // spot correction. With a source snapshot, blend sampled texture into
@@ -426,7 +478,16 @@ export function createStrokePipeline({ activeLayer, getActiveMaskLayer, composit
       return;
     }
     const points = symmetric ? symmetryPoints(sample, state.paintSymmetry, symmetryOptions(false)) : [sample];
+    const tip = state.brushTip && (tool === 'brush' || tool === 'eraser') ? tintedTip(state.brushTip, diameter, color) : null;
     for (const point of points) {
+      if (tip) {
+        target.ctx.save();
+        target.ctx.globalCompositeOperation = operation;
+        target.ctx.globalAlpha = alpha;
+        target.ctx.drawImage(tip, point.x - target.xOffset - tip.width / 2, point.y - target.yOffset - tip.height / 2);
+        target.ctx.restore();
+        continue;
+      }
       circleStamp(target.ctx, point.x - target.xOffset, point.y - target.yOffset, radius, softness, color, alpha, operation);
     }
   }
@@ -441,6 +502,7 @@ export function createStrokePipeline({ activeLayer, getActiveMaskLayer, composit
   function beginStroke(sample, tool = state.tool) {
     strokeTool = tool;
     smudgeBuffer = null;
+    backgroundColor = null;
     pixelLast = null;
     pixelAnchor = (sample && sample.shift && pixelClickAnchor) ? { x: pixelClickAnchor.x, y: pixelClickAnchor.y } : null;
     sampler.begin(sample);

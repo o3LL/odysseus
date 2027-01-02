@@ -29,7 +29,7 @@ let _pendingCursorEvent = null;
 
 const _cursorOverlayTools = new Set([
   'eraser', 'pixel', 'inpaint', 'lasso', 'brush', 'clone', 'heal',
-  'historybrush', 'smudge', 'dodge', 'burn', 'liquify', 'quickselect', 'objectselect'
+  'historybrush', 'patternstamp', 'backgrounderaser', 'smudge', 'dodge', 'burn', 'liquify', 'quickselect', 'objectselect'
 ]);
 
 function _invalidateCoordsCaches() {

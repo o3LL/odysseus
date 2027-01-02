@@ -130,6 +130,9 @@ export const state = {
   // (integer fillRect + Bresenham line, no anti-aliasing) instead of a
   // soft/feathered circle. Set by the "Pixel 1px" brush preset.
   brushPixel: false,
+  // Picture tip of an imported brush (canvas and its id); null paints round.
+  brushTip: null,
+  brushTipId: null,
   // Paint Bucket: colour tolerance (0-255) for the flood fill. 0 fills only
   // exactly-matching pixels; higher values spill across anti-aliased edges.
   bucketTolerance: 32,
@@ -137,6 +140,11 @@ export const state = {
   paintSymmetry: 'off',
   symmetrySegments: 6,
   historyBrushSource: null,
+  // Background Eraser: 'continuous' follows the color under the pointer, 'once'
+  // keeps the one where the stroke began.
+  backgroundSampling: 'continuous',
+  // Canvas that the Pattern Stamp repeats; null is the first built-in pattern.
+  patternTile: null,
   layerFilter: { query: '', kind: 'all' },
   gradientStart: '#e06c75',
   gradientMid: '#808080',
