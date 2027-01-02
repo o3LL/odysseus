@@ -60,10 +60,14 @@ export function buildTopbar() {
           <button class="dropdown-item-compact" data-edit-action="flip-v" title="Flip the active layer vertically"><span>Flip Vertical</span></button>
           <div class="ge-menu-label">Content-Aware</div>
           <button class="dropdown-item-compact" data-edit-action="content-aware-move" title="Move the selection content and fill the hole it leaves behind"><span>Content-Aware Move…</span></button>
+          <button class="dropdown-item-compact" data-edit-action="content-aware-scale" title="Make the layer narrower, wider, lower or taller while its subjects keep their shape"><span>Content-Aware Scale…</span></button>
+          <button class="dropdown-item-compact" data-edit-action="puppet-warp" title="Put pins on the layer and drag them to bend it"><span>Puppet Warp…</span></button>
           <div class="ge-menu-label">Stroke</div>
           <button class="dropdown-item-compact" data-edit-action="stroke" title="Stroke the active layer or selection"><span>Stroke…</span></button>
           <div class="ge-menu-label">Presets</div>
           <button class="dropdown-item-compact" data-edit-action="define-brush" title="Save the current brush settings as a reusable preset"><span>Define Brush Preset…</span></button>
+          <button class="dropdown-item-compact" data-edit-action="import-brushes" title="Add the brushes of a Photoshop .abr file"><span>Import Brushes…</span></button>
+          <button class="dropdown-item-compact" data-edit-action="define-pattern" title="Keep the layer, or its selected part, as a pattern for the Pattern Stamp"><span>Define Pattern</span></button>
         </div>
       </div>
       <div class="ge-image-wrap">

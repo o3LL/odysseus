@@ -41,8 +41,9 @@ const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 
 function readDensity() {
   try {
-    const raw = Number(localStorage.getItem(DENSITY_KEY));
-    if (Number.isFinite(raw) && raw >= 0 && raw <= 100) return raw;
+    const saved = localStorage.getItem(DENSITY_KEY);
+    const raw = Number(saved);
+    if (saved !== null && Number.isFinite(raw) && raw >= 0 && raw <= 100) return raw;
   } catch (_) {}
   return 50;
 }
@@ -67,7 +68,7 @@ export function createLiquifyDialog({ getLayer, rasterize, saveState, composite,
           <label class="ge-liquify-preview-toggle"><input type="checkbox" id="ge-liquify-preview" checked /> Preview</label>
           <span class="ge-liquify-spacer"></span>
           <button type="button" class="ge-btn ge-btn-sm" id="ge-liquify-restore">Restore All</button>
-          <button type="button" class="ge-btn ge-btn-sm" id="ge-liquify-cancel">Cancel</button>
+          <button type="button" class="ge-btn ge-btn-sm" id="ge-liquify-cancel" data-window-cancel>Cancel</button>
           <button type="button" class="ge-btn ge-btn-sm ge-btn-primary" id="ge-liquify-apply">OK</button>
         </header>
         <div class="ge-liquify-body">

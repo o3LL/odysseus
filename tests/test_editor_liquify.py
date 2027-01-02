@@ -62,7 +62,7 @@ def test_liquify_is_wired_into_the_draw_pipeline():
     assert "if (state.tool === 'liquify') return _liquifyTool.end(e);" in DRAW_DISPATCH
     # Tool-switch sync: section, color row, circle cursor.
     assert "liquifySection.style.display = toolId === 'liquify' ? '' : 'none';" in WIRE_TOOLBAR
-    assert "['eraser', 'clone', 'heal', 'historybrush', 'smudge', 'dodge', 'burn', 'liquify']" in WIRE_TOOLBAR
+    assert "['eraser', 'clone', 'heal', 'historybrush', 'patternstamp', 'backgrounderaser', 'smudge', 'dodge', 'burn', 'liquify']" in WIRE_TOOLBAR
     assert "'dodge', 'burn', 'liquify'].includes(state.tool)" in WIRE_TOOLBAR
     assert "basePx = Number(state.liquifySize) || 120;" in DRAW_DISPATCH
 

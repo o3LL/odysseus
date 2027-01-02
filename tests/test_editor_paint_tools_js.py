@@ -111,4 +111,28 @@ def test_layer_search_matches_name_text_and_kind():
 def test_hard_sampled_stamps_keep_a_visible_core():
     source = (EDITOR / "stroke-pipeline.js").read_text(encoding="utf-8")
     assert "Math.min(0.99, 1 - softness / 300)" in source
-    assert source.count("stampCore(") == 4
+    assert source.count("stampCore(") == 5
+
+
+def test_background_eraser_keeps_other_colours_and_leaves_no_fringe():
+    got = run_node(f"""
+    import {{ backgroundColorAt, eraseBackground }} from {_uri('background-eraser.js')};
+    // Sky, the same sky a little darker, half sky and half red, red, nothing.
+    const row = () => new Uint8ClampedArray([100,150,200,255, 96,146,196,255, 146,100,120,255, 192,50,40,255, 0,0,0,0]);
+    const brush = {{ cx: 2.5, cy: 0.5, radius: 50, core: 0.99, alpha: 1 }};
+    const tight = row(); const changed = eraseBackground(tight, 5, 1, [100, 150, 200], {{ ...brush, tolerance: 10 }});
+    const wide = row(); eraseBackground(wide, 5, 1, [100, 150, 200], {{ ...brush, tolerance: 60 }});
+    const small = row(); eraseBackground(small, 5, 1, [100, 150, 200], {{ ...brush, cx: 0.5, radius: 0.9, tolerance: 10 }});
+    console.log(JSON.stringify({{
+      changed, tight: [...tight], edge: [...wide.slice(8, 12)], red: [...wide.slice(12, 16)], small: [...small.slice(4, 8)],
+      sky: backgroundColorAt(row(), 5, 0, 0), none: backgroundColorAt(row(), 5, 4, 0),
+    }}));
+    """)
+    assert got["changed"] == 2
+    assert [got["tight"][3], got["tight"][7]] == [0, 0]
+    assert got["tight"][8:16] == [146, 100, 120, 255, 192, 50, 40, 255]
+    assert got["red"] == [192, 50, 40, 255]
+    # The mixed pixel turns see-through and loses its blue.
+    assert 0 < got["edge"][3] < 255 and got["edge"][0] > 146 and got["edge"][2] < 120
+    assert got["small"] == [96, 146, 196, 255]
+    assert got["sky"] == [100, 150, 200] and got["none"] is None
