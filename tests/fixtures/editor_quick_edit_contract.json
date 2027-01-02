@@ -157,6 +157,30 @@
       "icon": "49f1fe65"
     },
     {
+      "label": "Background Eraser",
+      "insert": "background eraser",
+      "hint": "Tool",
+      "kind": "Tool",
+      "toolId": "backgrounderaser",
+      "toolAction": null,
+      "aliases": [
+        "backgrounderaser"
+      ],
+      "icon": "749614d2"
+    },
+    {
+      "label": "Pattern Stamp",
+      "insert": "pattern stamp",
+      "hint": "Tool",
+      "kind": "Tool",
+      "toolId": "patternstamp",
+      "toolAction": null,
+      "aliases": [
+        "patternstamp"
+      ],
+      "icon": "50f74e64"
+    },
+    {
       "label": "History Brush",
       "insert": "history brush",
       "hint": "Tool",
@@ -1094,6 +1118,62 @@
       "magiceraser"
     ],
     [
+      "Background Eraser",
+      "backgrounderaser"
+    ],
+    [
+      "BACKGROUND ERASER",
+      "backgrounderaser"
+    ],
+    [
+      "backgrounderaser",
+      "backgrounderaser"
+    ],
+    [
+      "use the background eraser tool",
+      "backgrounderaser"
+    ],
+    [
+      "switch to backgrounderaser",
+      "backgrounderaser"
+    ],
+    [
+      "select background eraser",
+      "backgrounderaser"
+    ],
+    [
+      "pick the backgrounderaser brush",
+      "backgrounderaser"
+    ],
+    [
+      "Pattern Stamp",
+      "patternstamp"
+    ],
+    [
+      "PATTERN STAMP",
+      "patternstamp"
+    ],
+    [
+      "patternstamp",
+      "patternstamp"
+    ],
+    [
+      "use the pattern stamp tool",
+      "patternstamp"
+    ],
+    [
+      "switch to patternstamp",
+      "patternstamp"
+    ],
+    [
+      "select pattern stamp",
+      "patternstamp"
+    ],
+    [
+      "pick the patternstamp brush",
+      "patternstamp"
+    ],
+    [
       "History Brush",
       "historybrush"
     ],
@@ -1745,8 +1825,8 @@
       [
         "Harmonize|AI",
         "Undo|Local",
-        "Remove background|AI",
-        "Rotate left|Local"
+        "Background Eraser|Tool",
+        "Remove background|AI"
       ]
     ],
     [
@@ -1795,10 +1875,10 @@
     [
       "b",
       [
+        "Background Eraser|Tool",
         "Bg Remove|Tool",
         "Brush|Tool",
-        "Burn|Tool",
-        "Fill canvas|Local"
+        "Burn|Tool"
       ]
     ],
     [
@@ -1908,6 +1988,7 @@
       " eraser ",
       [
         "Eraser|Tool",
+        "Background Eraser|Tool",
         "Magic Eraser|Tool"
       ]
     ],
@@ -1932,7 +2013,7 @@
         "AI fill|AI",
         "New layer|Local",
         "Style edit|AI",
-        "Delete layer|Local"
+        "Background Eraser|Tool"
       ]
     ],
     [
@@ -1986,7 +2067,7 @@
         "Enhance face|AI",
         "Paint Bucket|Tool",
         "Patch|Tool",
-        "Pen Path|Tool"
+        "Pattern Stamp|Tool"
       ]
     ],
     [

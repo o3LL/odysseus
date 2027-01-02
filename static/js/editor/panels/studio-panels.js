@@ -4,6 +4,7 @@
  * panel is decoupled — live edits are delegated back through the
  * callbacks passed in, so this module owns no editor state.
  */
+import { PATTERN_KINDS, patternTile } from '../patterns.js';
 import { blendIfValues } from '../blend-if.js';
 import { updateRangeFill } from '../control-kit.js';
 import { WARP_STYLES, EDITOR_TEXT_FONTS, availableEditorFonts } from '../text-layer.js';
@@ -87,36 +88,6 @@ function row(label, control) {
 function activeLayerOf(state) {
   return (state.layers || []).find(layer => layer.id === state.activeLayerId) || null;
 }
-
-function patternDataUrl(kind) {
-  const canvas = document.createElement('canvas');
-  canvas.width = 32;
-  canvas.height = 32;
-  const ctx = canvas.getContext('2d');
-  ctx.fillStyle = '#20242c';
-  ctx.fillRect(0, 0, 32, 32);
-  ctx.fillStyle = '#c8cdd6';
-  if (kind === 'stripes') {
-    for (let x = 0; x < 32; x += 8) ctx.fillRect(x, 0, 4, 32);
-  } else if (kind === 'checker') {
-    for (let y = 0; y < 32; y += 8) {
-      for (let x = 0; x < 32; x += 8) if (((x + y) / 8) % 2 === 0) ctx.fillRect(x, y, 8, 8);
-    }
-  } else if (kind === 'dots') {
-    for (let y = 4; y < 32; y += 8) for (let x = 4; x < 32; x += 8) { ctx.beginPath(); ctx.arc(x, y, 2, 0, Math.PI * 2); ctx.fill(); }
-  } else if (kind === 'grid') {
-    ctx.strokeStyle = '#c8cdd6';
-    for (let i = 0; i <= 32; i += 8) { ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i, 32); ctx.moveTo(0, i); ctx.lineTo(32, i); ctx.stroke(); }
-  } else if (kind === 'diagonal') {
-    for (let i = -32; i < 32; i += 8) { ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i + 32, 32); ctx.lineWidth = 3; ctx.strokeStyle = '#c8cdd6'; ctx.stroke(); }
-  } else if (kind === 'cross') {
-    ctx.fillRect(12, 0, 4, 32);
-    ctx.fillRect(0, 12, 32, 4);
-  }
-  return canvas.toDataURL('image/png');
-}
-
-const PATTERN_KINDS = ['stripes', 'checker', 'dots', 'grid', 'diagonal', 'cross'];
 
 export function createStudioPanels({
   state,
@@ -235,19 +206,21 @@ export function createStudioPanels({
 
   // ---- Patterns ---------------------------------------------------------
   const patternGrid = el('div', 'ge-swatch-grid');
-  PATTERN_KINDS.forEach(kind => {
-    const url = patternDataUrl(kind);
+  const addPattern = (tile, kind) => {
+    const url = tile.toDataURL('image/png');
     const swatch = el('button', 'ge-swatch');
     swatch.type = 'button';
     swatch.title = kind;
     swatch.style.backgroundImage = `url(${url})`;
     swatch.style.background = `url(${url})`;
     swatch.addEventListener('click', () => {
-      renderPatterns(kind);
-      onPattern(url, kind);
+      renderPatterns(swatch);
+      onPattern(tile, kind);
     });
     patternGrid.appendChild(swatch);
-  });
+    return swatch;
+  };
+  PATTERN_KINDS.forEach(kind => addPattern(patternTile(kind), kind));
   const patterns = panel('patterns', '', patternGrid);
 
   // ---- Adjustments ------------------------------------------------------
@@ -324,10 +297,8 @@ export function createStudioPanels({
     });
   }
 
-  function renderPatterns(activeKind = null) {
-    patternGrid.querySelectorAll('.ge-swatch').forEach((swatch, index) => {
-      swatch.classList.toggle('active', PATTERN_KINDS[index] === activeKind);
-    });
+  function renderPatterns(active) {
+    patternGrid.querySelectorAll('.ge-swatch').forEach(swatch => swatch.classList.toggle('active', swatch === active));
   }
 
   function refresh() {
@@ -337,5 +308,5 @@ export function createStudioPanels({
   }
 
   refresh();
-  return { properties, character, paths, patterns, adjustments, history, refresh };
+  return { properties, character, paths, patterns, adjustments, history, refresh, addPattern };
 }

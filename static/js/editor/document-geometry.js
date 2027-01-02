@@ -780,6 +780,24 @@ function transformLayerMasks(layer, transform) {
   }
 }
 
+/**
+ * Give a pixel layer new content at `place` in its old coordinates. `render`
+ * gets the layer and then each of its own masks, with the mask's shift.
+ */
+export function replaceLayerPixels(editorState, layer, place, render) {
+  const offset = editorState.layerOffsets.get(layer.id) || { x: 0, y: 0 };
+  replaceCanvas(layer, render(layer.canvas, { x: 0, y: 0 }));
+  transformLayerMasks(layer, (mask) => {
+    if ((mask.space || (mask.mode === 'layer' ? 'layer' : 'document')) !== 'layer') return;
+    const shift = { x: Number(mask.offset?.x) || 0, y: Number(mask.offset?.y) || 0 };
+    replaceCanvas(mask, render(mask.canvas, shift));
+    mask.offset = { x: 0, y: 0 };
+  });
+  editorState.layerOffsets.set(layer.id, { x: offset.x + place.x, y: offset.y + place.y });
+  invalidateLayerCaches(layer);
+  syncActiveMask(editorState);
+}
+
 /** Flip a single layer horizontally ('h') or vertically ('v'), in place. */
 export function flipLayer(editorState, layer, axis) {
   if (!layer || (axis !== 'h' && axis !== 'v')) return null;

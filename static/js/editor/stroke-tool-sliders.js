@@ -22,9 +22,13 @@ import { state } from './state.js';
 import {
   applyBrushPreset,
   captureBrushPreset,
+  importedBrushPresets,
   loadBrushPresets,
   saveCustomBrushPresets,
 } from './brush-presets.js';
+import { parseAbr } from './abr.js';
+import { deleteBrushTip, loadBrushTip, saveBrushTips } from './brush-tips.js';
+import { showToast } from '../ui.js?v=20261231release104';
 
 /** Wire the three sliders for one stroke tool. */
 function wireToolSliders(prefix, fields) {
@@ -160,8 +164,7 @@ export function wireStrokeToolSliders({ onPresetApplied, onSymmetryChanged, sign
     if (!presetSelect) return;
     // Pixel is its own tool, so it is not offered as a brush preset here.
     const list = presets.filter(preset => !preset.pixel);
-    presetSelect.innerHTML = '<option value="">Custom</option>' + list.map(preset =>
-      `<option value="${preset.id}">${preset.name}</option>`).join('');
+    presetSelect.replaceChildren(new Option('Custom', ''), ...list.map(preset => new Option(preset.name, preset.id)));
     presetSelect.value = selectedId;
     syncPresetButtons();
   };
@@ -177,11 +180,28 @@ export function wireStrokeToolSliders({ onPresetApplied, onSymmetryChanged, sign
     paintSpacingPreview();
     onPresetApplied?.();
   };
+  const useTip = async (preset) => {
+    const canvas = await loadBrushTip(preset.tip);
+    if (presetSelect?.value !== preset.id) return;
+    state.brushTip = canvas;
+    state.brushTipId = canvas ? preset.tip : null;
+    if (!canvas) showToast('The shape of this brush is no longer stored in this browser. Import its file again.');
+  };
+  const pick = (preset) => {
+    applyBrushPreset(state, preset);
+    syncControls();
+    syncPresetButtons();
+    if (preset.tip) useTip(preset);
+  };
   // Restore the last preset the user picked instead of snapping back to the
   // unsaved "Custom" slot on every editor open.
   let savedPresetId = '';
   try { savedPresetId = localStorage.getItem('ge-brush-preset') || ''; } catch (error) { /* storage unavailable */ }
   renderPresets(presets.some(item => item.id === savedPresetId && !item.pixel) ? savedPresetId : '');
+  state.brushTip = null;
+  state.brushTipId = null;
+  const restored = presets.find(item => item.id === savedPresetId && item.tip);
+  if (restored) useTip(restored);
   presetSelect?.addEventListener('change', () => {
     try { localStorage.setItem('ge-brush-preset', presetSelect.value || ''); } catch (error) { /* ignore */ }
     const preset = presets.find(item => item.id === presetSelect.value);
@@ -189,13 +209,34 @@ export function wireStrokeToolSliders({ onPresetApplied, onSymmetryChanged, sign
       // "Custom" (no preset) — leave the current brush alone but drop pixel
       // mode so the user can get back out of the 1px Pixel preset.
       state.brushPixel = false;
+      state.brushTip = null;
+      state.brushTipId = null;
       onPresetApplied?.();
       syncPresetButtons();
       return;
     }
-    applyBrushPreset(state, preset);
-    syncControls();
-    syncPresetButtons();
+    pick(preset);
+  });
+  document.getElementById('ge-brush-import')?.addEventListener('change', async (event) => {
+    const input = event.target;
+    const file = input.files?.[0];
+    if (!file) return;
+    try {
+      const { presets: added, tips } = importedBrushPresets(parseAbr(await file.arrayBuffer()), file.name);
+      if (!added.length) throw new RangeError('empty');
+      const kept = await saveBrushTips(tips);
+      presets = [...presets, ...added];
+      saveCustomBrushPresets(presets);
+      try { localStorage.setItem('ge-brush-preset', added[0].id); } catch (error) { /* ignore */ }
+      renderPresets(added[0].id);
+      pick(added[0]);
+      const count = added.length === 1 ? '1 brush' : `${added.length} brushes`;
+      showToast(kept ? `${count} added to the brush list` : `${count} added until you reload: this browser does not allow storing them`);
+    } catch {
+      showToast('No brushes could be read from this file. Choose a Photoshop brush file (.abr).');
+    } finally {
+      input.value = '';
+    }
   });
   document.getElementById('ge-brush-preset-save')?.addEventListener('click', () => {
     const name = window.prompt('Brush preset name');
@@ -210,6 +251,9 @@ export function wireStrokeToolSliders({ onPresetApplied, onSymmetryChanged, sign
     const preset = presets.find(item => item.id === presetSelect?.value);
     if (!preset || preset.builtIn) return;
     presets = presets.filter(item => item.id !== preset.id);
+    if (preset.tip && !presets.some(item => item.tip === preset.tip)) deleteBrushTip(preset.tip);
+    state.brushTip = null;
+    state.brushTipId = null;
     saveCustomBrushPresets(presets);
     try { localStorage.setItem('ge-brush-preset', ''); } catch (error) { /* ignore */ }
   renderPresets();

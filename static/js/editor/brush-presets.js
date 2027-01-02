@@ -33,7 +33,33 @@ export function captureBrushPreset(state, name) {
     smoothing: state.brushSmoothing,
     blendMode: state.brushBlendMode,
     pixel: !!state.brushPixel,
+    ...(state.brushTipId ? { tip: state.brushTipId } : {}),
   };
+}
+
+/** Presets and picture tips for the brushes read from a Photoshop file. */
+export function importedBrushPresets(brushes, fileName) {
+  const base = String(fileName || '').replace(/\.abr$/i, '').trim() || 'Brush';
+  const stamp = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+  const tips = [];
+  const presets = brushes.map((brush, index) => {
+    const id = `abr-${stamp}-${index}`;
+    if (brush.tip) tips.push({ id, ...brush.tip });
+    return {
+      id,
+      name: brush.name.trim() || `${base} ${index + 1}`,
+      size: Math.max(1, Math.min(800, Math.round(brush.size) || 1)),
+      opacity: 100,
+      flow: 100,
+      // 300 is a brush without any hard core.
+      softness: Math.max(0, Math.min(300, Math.round((brush.softness || 0) * 3))),
+      spacing: Math.min(100, brush.spacing),
+      smoothing: 15,
+      blendMode: 'source-over',
+      ...(brush.tip ? { tip: id } : {}),
+    };
+  });
+  return { presets, tips };
 }
 
 export function applyBrushPreset(state, preset) {
@@ -46,4 +72,6 @@ export function applyBrushPreset(state, preset) {
   state.brushSmoothing = preset.smoothing;
   state.brushBlendMode = preset.blendMode || 'source-over';
   state.brushPixel = !!preset.pixel;
+  state.brushTip = null;
+  state.brushTipId = null;
 }
